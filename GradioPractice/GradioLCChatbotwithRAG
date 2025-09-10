@@ -1,0 +1,89 @@
+import os
+import gradio as gr
+from dotenv import load_dotenv
+
+# LangChain imports
+from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain.vectorstores import Chroma
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain.document_loaders import PyPDFLoader
+from langchain.chains import ConversationalRetrievalChain
+from langchain.memory import ConversationBufferMemory
+
+# Load environment variables
+load_dotenv()
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+
+# Initialize embeddings + LLM
+embeddings = GoogleGenerativeAIEmbeddings(
+    model="models/embedding-001", 
+    google_api_key=GOOGLE_API_KEY
+)
+
+llm = ChatGoogleGenerativeAI(
+    model="gemini-2.5-flash", 
+    google_api_key=GOOGLE_API_KEY,
+    max_output_tokens=800,   # 🔑 Increase word count
+    temperature=0.7
+)
+
+# Function to process PDF and create retriever
+def create_retriever(pdf_file):
+    loader = PyPDFLoader(pdf_file.name)
+    docs = loader.load()
+
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+    splits = text_splitter.split_documents(docs)
+
+    vectordb = Chroma.from_documents(splits, embeddings, persist_directory="./chroma_db")
+    retriever = vectordb.as_retriever(search_kwargs={"k": 3})
+    return retriever
+
+# Initialize conversation chain (empty at start)
+memory = ConversationBufferMemory(memory_key="chat_history", return_messages=True)
+conversation = None
+
+def set_pdf(pdf_file):
+    global conversation
+    retriever = create_retriever(pdf_file)
+
+    conversation = ConversationalRetrievalChain.from_llm(
+        llm=llm,
+        retriever=retriever,
+        memory=memory,
+        verbose=True
+    )
+    return "✅ PDF uploaded. Ask me anything about it!"
+
+# Chat function
+def chat_fn(user_input, history):
+    if not conversation:
+        return history + [(user_input, "⚠️ Please upload a PDF first.")], history
+
+    # Force long, detailed answers
+    query = f"Answer in detail (at least 10–15 sentences): {user_input}"
+    response = conversation({"question": query})
+    answer = response["answer"]
+
+    history.append((user_input, answer))
+    return history, history
+
+# Gradio UI
+with gr.Blocks() as demo:
+    gr.Markdown("## 📄 RAG Chatbot with LangChain + Gradio + Gemini")
+
+    with gr.Row():
+        pdf_input = gr.File(label="Upload a PDF", file_types=[".pdf"])
+        upload_status = gr.Textbox(label="Status", interactive=False)
+
+    chatbot = gr.Chatbot()
+    msg = gr.Textbox(placeholder="Ask about your document...")
+    clear = gr.Button("Clear Chat")
+    state = gr.State([])
+
+    pdf_input.change(set_pdf, pdf_input, upload_status)
+    msg.submit(chat_fn, [msg, state], [chatbot, state])
+    clear.click(lambda: ([], []), None, [chatbot, state])
+
+if __name__ == "__main__":
+    demo.launch()

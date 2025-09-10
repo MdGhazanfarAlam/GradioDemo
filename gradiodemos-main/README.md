@@ -1,2 +1,0 @@
-# gradiodemos
-Gradio demos

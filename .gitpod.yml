@@ -1,0 +1,18 @@
+# .gitpod.yml
+image:
+  file: .gitpod.Dockerfile
+
+tasks:
+  - name: Install dependencies
+    init: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+    command: |
+      echo "✅ Environment ready. Run a demo with: python gradiodemos-main/1_gr_intro.py"
+
+ports:
+  - port: 7860
+    onOpen: open-preview
+  - port: 8888
+    onOpen: ignore
+

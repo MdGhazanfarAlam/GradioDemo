@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+ENV/
+.conda/
+*.egg-info/
+.eggs/
+
+# Jupyter/IPython
+.ipynb_checkpoints
+*.ipynb
+
+# IDE/editor configs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & cache
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+.cache/
+pytest_cache/
+.mypy_cache/
+
+# Gitpod-specific
+.gitpod/
+source .venv/bin/activate
+# pip install --upgrade pip
+# pip install -r requirements.txt
